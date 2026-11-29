@@ -1,0 +1,15 @@
+{
+  "name": "sql-python-prep",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "npm run build && node scripts/serve.mjs",
+    "test": "node --test",
+    "test:browser": "node scripts/browser-check.mjs"
+  },
+  "dependencies": { "sql.js": "1.17.0" },
+  "devDependencies": { "playwright-core": "1.61.1" }
+}
