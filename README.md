@@ -6,12 +6,12 @@ SQL Interview Lab is a mobile-friendly practice site for business analyst SQL in
 
 | Level | Topics |
 | --- | --- |
-| Foundations | SELECT, filtering, NULLs, date boundaries, grouping and rates |
-| Intermediate | Joins and fanout, subqueries, CTEs, recursion, set operations and window functions |
-| Analyst cases | Gross and net revenue, AOV, funnels, cohorts, retention, SLA, date spines and inventory |
-| Production SQL | Quality and freshness tests, deduplication, sargability, plans, partitioning, isolation, privacy and interview case studies |
+| Foundations (60 questions) | Rows, tables, keys, first SELECT and WHERE, sorting, NULL, text and dates, casts, CASE, grouping and rates |
+| Intermediate (40 questions) | Join cardinality and fanout, subqueries, CTEs, recursion, set operations, pivots, totals and window functions |
+| Analyst cases (40 questions) | Revenue, refunds, funnels, cohorts, retention, experiments, period comparisons, SLA, date spines and weighted metrics |
+| Production SQL (50 questions) | Quality and freshness tests, deduplication, plans and indexes, partitioning, transactions, views, privacy, backfills and end-to-end cases |
 
-The 13 modules contain 130 practice questions: multiple choice, fill the blanks and full SQL. Each includes an explanation or worked answer. Practice alongside the table schema and sample rows; review missed questions and bookmarks; then take a separate eight-question timed or untimed mock interview.
+The 19 modules contain 190 practice questions: multiple choice, fill the blanks and full SQL. Start with **Write your first SQL query** if you have never written a query. Each exercise includes an explanation or worked answer. Practice alongside the table schema and sample rows; review missed questions and bookmarks; then take a separate eight-question timed or untimed mock interview.
 
 Full SQL and fill-in answers are judged by result shape, values and duplicate counts across two fictional datasets. Order is scored where requested; column aliases are not. SQL runs read-only in a Web Worker with a timeout. The grader checks the result rather than enforcing a specific syntax or proving correctness for every possible dataset. Production writes, access rules and warehouse settings appear as conceptual exercises.
 

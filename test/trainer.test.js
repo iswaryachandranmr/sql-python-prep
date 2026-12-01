@@ -8,12 +8,15 @@ import { attempt, freshState, load, mixOptions, nextQuestion, save, solvedCount 
 
 const engine = createEngine(await initSqlJs());
 
-test('four ordered levels have 130 unique practice questions and eight dedicated mock questions', () => {
-  assert.equal(levels.length, 4);
-  assert.equal(modules.length, 13);
-  assert.equal(questions.length, 130);
+test('four ordered levels have 190 unique practice questions and eight dedicated mock questions', () => {
+  assert.deepEqual(levels.map(level => level.id), ['foundations','intermediate','analyst','production']);
+  assert.equal(modules.length, 19);
+  assert.deepEqual(levels.map(level => level.modules.flatMap(module => module.questions).length), [60,40,40,50]);
+  assert.equal(questions.length, 190);
   assert.equal(mock.questions.length, 8);
   assert.equal(questionById.size, questions.length + mock.questions.length);
+  assert.deepEqual(questions.slice(0,3).map(question => question.id), ['first-queries/grain','first-queries/from','first-queries/single-column']);
+  assert.equal(modules.at(-1).id, 'casework');
   for (const module of [...modules, mock]) assert.deepEqual(new Set(module.questions.map(question => question.type)), new Set(['choice','blank','query']));
 });
 
@@ -56,6 +59,31 @@ test('comparison respects required order, duplicates and NULLs', () => {
   assert.equal(compareResults(reordered, expected, false), '');
   assert.match(compareResults(reordered, expected, true), /order/);
   assert.match(compareResults({ ...reordered, rows: [[1], [null], [null]] }, expected, false), /values/);
+});
+
+test('new reference queries respect price cutoffs, weighting and unknown values', () => {
+  const results = (id, variant = 0) => engine.run(questionById.get(id).solution, variant).rows;
+  assert.deepEqual(results('first-queries/price-sort'), [['Pen',400],['Coaster',500],['Cable',1000],['Notebook',1200],['Planner',1200]]);
+  assert.deepEqual(results('types-expressions/normalize', 1).find(([id]) => id === 21), [21,'mika']);
+  assert.deepEqual(results('types-expressions/underscore', 1), [[12,'Pen'],[27,'Pot']]);
+  assert.deepEqual(results('grouped-reports/unknown-group', 1).find(([region]) => region === null), [null,2]);
+  assert.deepEqual(results('reshape/unmatched-dates').filter(([date]) => date.startsWith('2025-03')), [
+    ['2025-03-04','Target only'], ['2025-03-06','Target only'], ['2025-03-07','Target only'], ['2025-03-09','Target only'],
+  ]);
+  assert.equal(results('metric-design/weighted-price').find(([id]) => id === 11)[1], (2000+1200+2850)/6);
+  assert.deepEqual(results('safe-changes/load-candidates', 1).find(([id]) => id === 642), [642,'Eligible']);
+});
+
+test('adding beginner drills preserves saved progress, bookmarks and old exercise links', () => {
+  const id = 'select/projection';
+  const record = { attempts: 2, solved: true, lastCorrect: true };
+  const legacy = { records: { [id]: record }, saved: [id], drafts: { [id]: 'SELECT' }, current: id };
+  const restored = load({ getItem: () => JSON.stringify(legacy) });
+  assert.equal(solvedCount(restored), 1);
+  assert.equal(questionById.get(id).title, 'Rows or columns?');
+  assert.deepEqual(restored.saved, [id]);
+  assert.equal(restored.drafts[id], 'SELECT');
+  assert.equal(nextQuestion(restored).id, 'first-queries/grain');
 });
 
 test('practice history survives reload, a missed retry does not unsolve a question', () => {

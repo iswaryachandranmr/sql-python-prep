@@ -36,7 +36,7 @@ export function homeView(state, total) {
   <section aria-labelledby="curriculum-heading"><div class="section-head"><div><h2 id="curriculum-heading">Study path</h2><p>${modules.length} modules, from your first SELECT to production reporting.</p></div><a class="button small quiet" href="#path">View modules</a></div><div class="tier-list">${levels.map((level,index) => {
     const items = level.modules.flatMap(module => module.questions);
     const count = solvedCount(state, items);
-    return `<a class="tier" href="#path/${level.id}"><span class="tier-index">0${index + 1}</span><div><strong>${level.title}</strong><p>${['Read, filter and summarize tables.','Join tables, compose queries and use window functions.','Measure revenue, retention and operations.','Validate data, tune queries and explain tradeoffs.'][index]}</p></div><div class="meter"><span>${count} / ${items.length} solved</span><progress value="${count}" max="${items.length}" aria-label="${level.title} progress"></progress></div>${arrow}</a>`;
+    return `<a class="tier" href="#path/${level.id}"><span class="tier-index">0${index + 1}</span><div><strong>${level.title}</strong><p>${level.summary}</p></div><div class="meter"><span>${count} / ${items.length} solved</span><progress value="${count}" max="${items.length}" aria-label="${level.title} progress"></progress></div>${arrow}</a>`;
   }).join('')}</div></section>`;
 }
 
