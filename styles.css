@@ -18,6 +18,7 @@
 .lesson-stack{min-width:0}
 .lesson-example{border-top:3px solid var(--violet)}
 .lesson-example p{max-width:65ch;line-height:1.6}
+.lesson-example .lead{color:var(--ink)}
 .lesson-example .template{margin:14px 0}
 .lesson-example .actions{margin-top:12px}
 .lesson-stack .practice-panel h2{margin-bottom:9px}
