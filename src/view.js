@@ -1,6 +1,7 @@
 import { levels, mock, modules, typeLabels } from './curriculum/index.js';
 import { descriptions, schema } from './fixtures.js';
-import { mixOptions, nextQuestion, solvedCount } from './state.js';
+import { countGuided, guidedLessons } from './curriculum/guided.js';
+import { mixOptions, solvedCount } from './state.js';
 
 export const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 export const practiceLink = question => `#practice/${question.id}`;
@@ -15,7 +16,7 @@ const brand = extra => `<a class="brand ${extra}" href="#home"><img src="./icon.
 const nav = [['home','Overview'],['path','Study path'],['review','Review'],['mock','Mock'],['reference','Reference']];
 
 export function layout(route, count, total, html, warning) {
-  const current = ['practice','module'].includes(route) ? 'path' : route;
+  const current = ['learn','practice','module'].includes(route) ? 'path' : route;
   return `<div class="frame"><aside class="side">${brand('')}<nav class="nav" aria-label="Main navigation">${nav.map(([id,label]) => `<a href="#${id}" ${current === id ? 'aria-current="page"' : ''}>${icon(id)}${label}</a>`).join('')}</nav><div class="device"><strong>${warning ? 'Storage unavailable' : 'Saved on this device'}</strong>Practice answers and progress stay in this browser.</div></aside>
     <main class="main" id="content" tabindex="-1"><div class="wrap"><header class="top">${brand('mobile-brand')}<span class="crumb">SQL / ${nav.find(([id]) => id === current)?.[1] ?? 'Study path'}</span><a class="progress-chip" href="#review" aria-label="${count} of ${total} practice questions solved. View progress.">${count} / ${total} solved</a></header><p class="local-message" role="status" ${warning ? '' : 'hidden'}>Browser storage is unavailable. Progress may be lost after closing this page.</p>${html}
     <footer class="footer"><span>SQL Interview Lab · Runs in your browser with SQLite</span><a href="https://github.com/iswaryachandranmr/sql-python-prep">GitHub ↗</a></footer></div></main></div>`;
@@ -26,8 +27,8 @@ export function heading(title, subtitle = '', label = '') {
 }
 
 export function homeView(state, total) {
-  const next = nextQuestion(state);
-  return `<section class="hero" data-enter><div class="hero-copy"><p class="tag">SQLite · ${total} practice questions</p><h1>SQL interview prep for analysts</h1><p>Practice writing real queries, then take a mock interview. Start with a single table and work up to the reports you’ll build on the job.</p><div class="actions"><a class="button primary" href="${practiceLink(next)}">${solvedCount(state) ? 'Continue practice' : 'Start practice'} <span aria-hidden="true">→</span></a><a class="button quiet" href="#path">View study path</a></div></div>
+  const lessonsDone = countGuided(state);
+  return `<section class="hero" data-enter><div class="hero-copy"><p class="tag">SQLite · ${total} practice questions</p><h1>SQL interview prep for analysts</h1><p>New to SQL? Learn one idea, try one question, and use the feedback to take your next step. The study path goes all the way to interview cases.</p><div class="actions"><a class="button primary" href="${lessonsDone === guidedLessons.length ? '#learn/outline' : '#learn'}">${lessonsDone === guidedLessons.length ? 'Review guided lessons' : state.guidedCurrent || lessonsDone ? 'Continue guided lessons' : 'Start guided lessons'} <span aria-hidden="true">→</span></a><a class="button quiet" href="#path">View study path</a></div></div>
   <div class="visual"><div class="console" data-visual><div class="console-top"><span>orders_by_channel.sql</span><span class="console-lights" aria-hidden="true"><i></i><i></i><i></i></span></div><pre class="console-code"><b>SELECT</b> channel, <b>COUNT</b>(*) <b>AS</b> orders
 <b>FROM</b> orders
 <b>WHERE</b> status = 'completed'
@@ -41,7 +42,7 @@ export function homeView(state, total) {
 }
 
 export function pathView(state) {
-  return `${heading('Study path', 'Read the notes, try each exercise, and check your reasoning against the worked answer.')}${levels.map(level => `<section class="level" id="level-${level.id}"><h2>${level.title}</h2><div class="tier-list">${level.modules.map(module => `<a class="list-link" href="#module/${module.id}"><div><strong>${modules.indexOf(module) + 1}. ${module.title}</strong><p>${module.summary}</p></div><span class="counts">${solvedCount(state, module.questions)} / ${module.questions.length} <span aria-hidden="true">↗</span></span></a>`).join('')}</div></section>`).join('')}`;
+  return `${heading('Study path', 'Work through topics in order or pick a skill to practice.')}<section class="panel path-guide"><h2>New to SQL?</h2><p class="lead">Follow ${guidedLessons.length} short lessons that teach one idea at a time, then combine them in checkpoints.</p><div class="actions"><a class="button primary" href="#learn">Open guided lessons →</a></div></section>${levels.map(level => `<section class="level" id="level-${level.id}"><h2>${level.title}</h2><div class="tier-list">${level.modules.map(module => `<a class="list-link" href="#module/${module.id}"><div><strong>${modules.indexOf(module) + 1}. ${module.title}</strong><p>${module.summary}</p></div><span class="counts">${solvedCount(state, module.questions)} / ${module.questions.length} <span aria-hidden="true">↗</span></span></a>`).join('')}</div></section>`).join('')}`;
 }
 
 export function links(items, state) {
@@ -66,7 +67,7 @@ export function answerView(question, draft, assessment = false) {
   if (question.type === 'choice') return `<fieldset class="options"><legend class="fine">Choose one answer</legend>${mixOptions(question).map(option => `<label class="option"><input type="radio" name="answer" value="${escape(option)}" ${draft === option ? 'checked' : ''}><span>${escape(option)}</span></label>`).join('')}</fieldset>`;
   if (question.type === 'blank') {
     let index = 0;
-    return `<p class="fine">Fill the numbered blanks in the query.</p><pre class="template">${escape(question.template).replaceAll('___', () => `<mark>[${++index}]</mark>`)}</pre><div class="blank-list">${question.fills.map((_,i) => `<label class="blank-row"><span>Blank ${i + 1}</span><input type="text" name="blank-${i}" value="${escape(draft?.[i])}" maxlength="4000" ${common}></label>`).join('')}</div>`;
+    return `<p class="fine" id="blank-help">${question.fills.length === 1 ? 'Type only what replaces [1]. The rest of the query is already written.' : 'Type only the missing text for each numbered blank. Keep the rest of the query as written.'}</p><pre class="template">${escape(question.template).replaceAll('___', () => `<mark>[${++index}]</mark>`)}</pre><div class="blank-list">${question.fills.map((_,i) => `<label class="blank-row"><span>Blank ${i + 1}</span><input type="text" name="blank-${i}" aria-describedby="blank-help" value="${escape(draft?.[i])}" maxlength="4000" ${common}></label>`).join('')}</div>`;
   }
   return `<label class="editor-label" for="sql">Your SQL <span class="fine">· SQLite</span></label><textarea class="editor" id="sql" name="sql" rows="7" maxlength="16000" ${common} placeholder="SELECT …">${escape(draft)}</textarea><p class="fine">${assessment ? 'SQL is scored after submission.' : 'Run to inspect sample output; check to grade on two datasets.'}</p>`;
 }
@@ -79,11 +80,15 @@ export function resultTable(result) {
 
 export const solutionView = question => question.type === 'choice' ? `<p><strong>${escape(question.right)}</strong></p><p>${escape(question.explanation)}</p>` : `<pre class="solution">${escape(question.solution)}</pre><p>${escape(question.explanation)}</p>`;
 
-export function practiceView(question, module, state, previous, next) {
+export function practicePanel(question, state, guided = false) {
   const saved = state.saved.includes(question.id);
-  return `${heading(question.title, '', `${module.level} / ${module.title}`)}<div class="duo"><section class="panel practice-panel"><div class="meta"><span>${typeLabels[question.type]}</span>${state.records[question.id]?.solved ? '<span>Solved</span>' : ''}</div><p class="prompt" id="prompt">${escape(question.prompt)}</p>
+  return `<section class="panel practice-panel">${guided ? '<h2>Your turn</h2>' : ''}<div class="meta"><span>${typeLabels[question.type]}</span>${state.records[question.id]?.solved ? '<span>Solved</span>' : ''}</div><p class="prompt" id="prompt">${escape(question.prompt)}</p>
     <form id="answer" aria-describedby="prompt">${answerView(question,state.drafts[question.id])}<div class="answer-tools"><div class="action-set"><button class="button primary" type="submit">Check answer</button>${question.type !== 'choice' ? '<button class="button" type="button" data-action="run">Run SQL</button>' : ''}${question.hint ? '<button class="button small quiet" data-action="hint" type="button" aria-expanded="false">Show hint</button>' : ''}</div><button class="button small quiet" data-action="bookmark" type="button" aria-pressed="${saved}">${saved ? 'Saved' : 'Save question'}</button></div></form><div id="feedback" role="status" tabindex="-1" hidden></div>
-    ${question.hint ? `<section class="feedback" id="hint" hidden><h3>Hint</h3><p>${escape(question.hint)}</p></section>` : ''}<details class="review" style="margin-top:12px"><summary>Worked answer</summary>${solutionView(question)}</details></section>
+    ${question.hint ? `<section class="feedback" id="hint" hidden><h3>Hint</h3><p>${escape(question.hint)}</p></section>` : ''}<details class="review" style="margin-top:12px"><summary>Worked answer</summary>${solutionView(question)}</details></section>`;
+}
+
+export function practiceView(question, module, state, previous, next) {
+  return `${heading(question.title, '', `${module.level} / ${module.title}`)}<div class="duo">${practicePanel(question, state)}
   <aside class="panel reference"><h2>${question.tables?.length ? 'Schema' : 'Module notes'}</h2>${question.tables?.length ? schemaView(question.tables) : `<div class="details fine">${module.notes.map(note => `<p>${escape(note)}</p>`).join('')}</div>`}<div class="actions"><a class="button small quiet" href="#module/${module.id}">See module exercises</a></div></aside></div><div class="pager">${previous ? `<a class="button" href="${practiceLink(previous)}">← Previous</a>` : '<a class="button" href="#path">← Study path</a>'}${next ? `<a class="button" href="${practiceLink(next)}">Next exercise →</a>` : '<a class="button" href="#mock">Try the mock →</a>'}</div>`;
 }
 

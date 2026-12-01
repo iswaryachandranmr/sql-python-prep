@@ -1,7 +1,7 @@
 import { questions, questionById } from './curriculum/index.js';
 
 export const storageKey = 'sql-python-prep:progress:v1';
-export const freshState = () => ({ records: {}, drafts: {}, saved: [], current: questions[0].id, mock: null, history: [] });
+export const freshState = () => ({ records: {}, drafts: {}, saved: [], current: questions[0].id, guidedCurrent: null, mock: null, history: [] });
 
 export function load(storage) {
   try {

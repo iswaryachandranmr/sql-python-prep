@@ -8,7 +8,7 @@ const screenshots = process.env.SCREENSHOTS;
 if (screenshots) await mkdir(screenshots, { recursive: true });
 
 try {
-  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 700 }]) {
     const context = await browser.newContext({ viewport, isMobile: viewport.width < 500, hasTouch: viewport.width < 500, reducedMotion: 'reduce' });
     const page = await context.newPage();
     const errors = [];
@@ -26,7 +26,7 @@ try {
     await page.goto(origin);
     await heading('SQL interview prep for analysts').waitFor();
     await expectText(page.locator('.tag'), '190 practice questions');
-    await link('Start practice').waitFor();
+    await link('Start guided lessons').waitFor();
     await checkWidth();
     if (screenshots) await page.screenshot({ path: `${screenshots}/home-${viewport.width}.png`, fullPage: true });
     await link('View study path').click();
@@ -35,11 +35,33 @@ try {
     await heading('Write your first SQL query').waitFor();
     await expectText(page.locator('.details').first(), 'A table has named columns');
     await page.getByRole('link', { name: 'Overview', exact: true }).click();
-    await link('Start practice').click();
-    await heading('What does one row represent?').waitFor();
+    await link('Start guided lessons').click();
+    await heading('Pick a column with SELECT').waitFor();
+    await expectText(page.locator('.lesson-nav'), 'Lesson 1 of 25');
+    await checkWidth();
+    if (screenshots) await page.screenshot({ path: `${screenshots}/lesson-${viewport.width}.png`, fullPage: true });
+    assert.equal(await link('Next lesson').count(), 0);
+    await button('Run example').click();
+    await expectText(page.locator('#example-result'), 'list_cents');
+    await expectText(page.locator('.progress-chip'), '0 / 190 solved');
+    const sql = page.getByRole('textbox', { name: /Your SQL/ });
+    await sql.fill('SELECT list_cents FROM products;');
+    await button('Check answer').click();
+    await expectText(page.locator('#feedback'), 'Change only the column after SELECT');
+    assert.equal(await link('Next lesson').count(), 0);
+    await sql.fill('SELECT name FROM products;');
+    await button('Check answer').click();
+    await expectText(page.locator('#feedback'), 'both datasets');
+    await expectText(page.locator('#feedback'), 'one row per product');
+    await link('Next lesson').click();
+    await heading('Read rows and columns').waitFor();
+    await page.getByRole('link', { name: 'Overview', exact: true }).click();
+    await link('Continue guided lessons').click();
+    await heading('Read rows and columns').waitFor();
     await page.getByRole('radio', { name: 'One order', exact: true }).check();
     await button('Check answer').click();
     await expectText(page.locator('#feedback'), 'Try again');
+    await expectText(page.locator('#feedback'), 'describe together');
     await button('Save question').click();
     await link('Review').first().click();
     await heading('Review and progress').waitFor();
@@ -58,7 +80,6 @@ try {
     await page.locator('summary').filter({ hasText: /^products$/ }).click();
     await button('Preview rows').click();
     await expectText(page.locator('[data-preview-result="products"]'), 'Notebook');
-    const sql = page.getByRole('textbox', { name: /Your SQL/ });
     await sql.fill('SELECT name FROM products;');
     await button('Run SQL').click();
     await expectText(page.locator('#feedback'), 'Sample results');
@@ -70,6 +91,31 @@ try {
     await heading('List the product names').waitFor();
     assert.equal(await sql.inputValue(), 'SELECT name FROM products;');
     await expectText(page.locator('.progress-chip'), '3 / 190 solved');
+
+    await page.goto(`${origin}#learn/outline`);
+    await heading('Guided SQL lessons').waitFor();
+    await expectText(page.locator('.path-guide'), '3 of 25 complete');
+    await link('Choose two columns').click();
+    await heading('Choose two columns').waitFor();
+    const blank = page.getByRole('textbox', { name: 'Blank 1' });
+    await blank.fill('SELECT product_id, list_cents FROM products;');
+    await button('Check answer').click();
+    await expectText(page.locator('#feedback'), 'whole query into a blank');
+    await blank.fill('SELECT');
+    await button('Check answer').click();
+    await expectText(page.locator('#feedback'), 'both datasets');
+    await page.getByRole('link', { name: 'All lessons', exact: true }).click();
+    await link('Checkpoint: Build a budget list').click();
+    await heading('Checkpoint: Build a budget list').waitFor();
+    await sql.fill('SELECT name, list_cents FROM products;\nWHERE list_cents <= 1200;');
+    await button('Check answer').click();
+    await expectText(page.locator('#feedback'), 'semicolon ends the query');
+    await sql.fill('SELECT name, list_cents\nFROM products\nWHERE list_cents <= 1200\nORDER BY list_cents ASC, name ASC;');
+    await button('Check answer').click();
+    await expectText(page.locator('#feedback'), 'both datasets');
+    await link('Next lesson').waitFor();
+    await expectText(page.locator('.progress-chip'), '5 / 190 solved');
+    await checkWidth();
 
     await page.getByRole('link', { name: 'Mock', exact: true }).click();
     await button('Start 30-minute mock').click();
@@ -87,7 +133,7 @@ try {
     await expectText(page.locator('section.panel').last(), '2 / 8');
 
     assert.deepEqual(errors, []);
-    console.log(`Verified practice formats, schema previews, reload persistence, review and mock at ${viewport.width}px`);
+    console.log(`Verified guided lessons, feedback, checkpoint, practice, progress and mock at ${viewport.width}px`);
     await context.close();
   }
 } finally {

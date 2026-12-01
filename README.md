@@ -11,7 +11,9 @@ SQL Interview Lab is a mobile-friendly practice site for business analyst SQL in
 | Analyst cases (40 questions) | Revenue, refunds, funnels, cohorts, retention, experiments, period comparisons, SLA, date spines and weighted metrics |
 | Production SQL (50 questions) | Quality and freshness tests, deduplication, plans and indexes, partitioning, transactions, views, privacy, backfills and end-to-end cases |
 
-The 19 modules contain 190 practice questions: multiple choice, fill the blanks and full SQL. Start with **Write your first SQL query** if you have never written a query. Each exercise includes an explanation or worked answer. Practice alongside the table schema and sample rows; review missed questions and bookmarks; then take a separate eight-question timed or untimed mock interview.
+Start with **Guided lessons** if you have never written a query. The 25-step track teaches one concept at a time with a runnable example, a short exercise, and feedback. Checkpoints combine skills: build a sorted budget list, calculate a sale price, find repeat buyers, and count joined records including zero matches. Lesson progress is shared with the question bank.
+
+The 19 modules contain 190 practice questions: multiple choice, fill the blanks and full SQL. Each exercise includes an explanation or worked answer. Practice alongside the table schema and sample rows; review missed questions and bookmarks; then take a separate eight-question timed or untimed mock interview.
 
 Full SQL and fill-in answers are judged by result shape, values and duplicate counts across two fictional datasets. Order is scored where requested; column aliases are not. SQL runs read-only in a Web Worker with a timeout. The grader checks the result rather than enforcing a specific syntax or proving correctness for every possible dataset. Production writes, access rules and warehouse settings appear as conceptual exercises.
 

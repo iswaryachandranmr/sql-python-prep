@@ -1,8 +1,10 @@
 import { mock, moduleById, questions, questionById } from './curriculum/index.js';
-import { fillSQL } from './curriculum/model.js';
+import { guidedById, nextGuided } from './curriculum/guided.js';
+import { explainSQLError, sqlForAnswer } from './coaching.js';
 import { execute } from './client.js';
 import { attempt, freshState, load, save, solvedCount } from './state.js';
 import { escape, heading, homeView, layout, mockView, moduleView, pathView, practiceView, referenceView, resultTable, reviewView } from './view.js';
+import { guidedOutline, guidedView } from './guided-view.js';
 
 const app = document.querySelector('#app');
 const storage = (() => { try { return window.localStorage; } catch { return null; } })();
@@ -27,6 +29,22 @@ function render(navigation = false) {
   if (route === 'home') content = homeView(state, questions.length);
   if (route === 'path') content = pathView(state);
   if (route === 'module' && moduleById.has(key)) content = moduleView(moduleById.get(key), state);
+  if (route === 'learn') {
+    if (!key) {
+      const last = guidedById.get(state.guidedCurrent);
+      const item = last && !state.records[last.id]?.solved ? last : nextGuided(state);
+      location.replace(item ? `#learn/${item.id}` : '#learn/outline');
+      return;
+    }
+    if (key === 'outline') content = guidedOutline(state);
+    else if (guidedById.has(key)) {
+      const item = guidedById.get(key);
+      question = item.question;
+      state.guidedCurrent = item.id;
+      persist();
+      content = guidedView(item, state);
+    }
+  }
   if (route === 'practice' && questionById.has(key) && moduleById.has(questionById.get(key).moduleId)) {
     question = questionById.get(key);
     const index = questions.indexOf(question);
@@ -58,19 +76,18 @@ function readAnswer(form, active) {
 }
 
 const complete = draft => Array.isArray(draft) ? draft.every(value => String(value).trim()) : !!draft?.trim();
-const asSQL = (active, draft) => active.type === 'blank' ? fillSQL(active.template, draft) : draft;
 const countMock = () => mock.questions.filter(item => complete(state.mock?.answers[item.id])).length;
 
 async function check(active, draft) {
-  if (active.type !== 'choice') return execute('grade', { id: active.id, sql: asSQL(active, draft) });
+  if (active.type !== 'choice') return execute('grade', { id: active.id, sql: sqlForAnswer(active, draft) });
   const correct = draft === active.right;
   return { correct, message: correct ? active.explanation : 'Not quite. Take another look at the wording, or open the worked answer.' };
 }
 
-function feedback(element, title, message, tone = '', results) {
+function feedback(element, title, message, tone = '', results, coaching = '') {
   element.hidden = false;
   element.className = `feedback ${tone}`;
-  element.innerHTML = `<h3>${escape(title)}</h3><p>${escape(message)}</p>${resultTable(results)}`;
+  element.innerHTML = `<h3>${escape(title)}</h3><p>${escape(message)}</p>${coaching ? `<p class="coach-tip">${escape(coaching)}</p>` : ''}${resultTable(results)}`;
 }
 
 async function practice(run = false) {
@@ -78,8 +95,14 @@ async function practice(run = false) {
   const output = find('#feedback');
   if (!form || form.dataset.pending) return;
   const active = question;
+  const lesson = route === 'learn' ? guidedById.get(active.id) : null;
+  const nextLessonLink = lesson ? find('#guided-next') : null;
   const draft = readAnswer(form, active);
-  if (!complete(draft)) { feedback(output, 'Answer incomplete', 'Enter an answer before continuing.', 'error'); return; }
+  if (!complete(draft)) {
+    const message = active.type === 'choice' ? 'Choose one answer.' : active.type === 'blank' ? 'Fill each numbered blank before checking.' : 'Type a SQL query in the Your SQL box.';
+    feedback(output, 'Answer incomplete', message, 'error');
+    return;
+  }
   state.drafts[active.id] = draft;
   persist();
   form.dataset.pending = 'true';
@@ -88,7 +111,7 @@ async function practice(run = false) {
   for (const button of buttons) button.disabled = true;
   const submittingState = state;
   try {
-    if (run) feedback(output, 'Sample results', 'Running SQL does not change your practice score.', '', await execute('run', { sql: asSQL(active, draft) }));
+    if (run) feedback(output, 'Sample results', 'Running SQL shows the output without checking your answer.', '', await execute('run', { sql: sqlForAnswer(active, draft) }));
     else {
       const result = await check(active, draft);
       if (state === submittingState) {
@@ -102,12 +125,15 @@ async function practice(run = false) {
         }
         const meta = form.closest('.practice-panel')?.querySelector('.meta');
         if (result.correct && meta?.children.length === 1) meta.insertAdjacentHTML('beforeend', '<span>Solved</span>');
+        if (result.correct && nextLessonLink) nextLessonLink.hidden = false;
       }
-      feedback(output, result.correct ? 'Correct' : 'Try again', result.message, result.correct ? 'success' : 'error', result.actual);
+      const coaching = lesson ? (result.correct ? (active.type === 'choice' ? '' : active.explanation) : lesson.retry) : '';
+      feedback(output, result.correct ? 'Correct' : 'Try again', result.message, result.correct ? 'success' : 'error', result.actual, coaching);
     }
   } catch (error) {
     if (!run && state === submittingState && !/timed out|could not load/i.test(error.message)) { attempt(state, active.id, false); persist(); }
-    feedback(output, 'SQL could not run', error.message, 'error');
+    const coaching = explainSQLError(active, draft, error.message, lesson?.retry);
+    feedback(output, 'SQL could not run', coaching || error.message, 'error', undefined, coaching ? `SQLite reported: ${error.message}` : '');
   } finally {
     delete form.dataset.pending;
     form.removeAttribute('aria-busy');
@@ -166,7 +192,7 @@ app.addEventListener('submit', event => {
 });
 
 app.addEventListener('keydown', event => {
-  if (event.target.id === 'sql' && (event.metaKey || event.ctrlKey) && event.key === 'Enter' && route === 'practice') {
+  if (event.target.id === 'sql' && (event.metaKey || event.ctrlKey) && event.key === 'Enter' && ['practice','learn'].includes(route)) {
     event.preventDefault();
     void practice();
   }
@@ -183,6 +209,18 @@ app.addEventListener('click', async event => {
     try { output.innerHTML = resultTable(await execute('preview', { table: preview })); }
     catch (error) { output.textContent = error.message; }
     finally { button.disabled = false; }
+  }
+  if (action === 'example' && route === 'learn') {
+    const output = find('#example-result');
+    const example = guidedById.get(question.id)?.example;
+    if (output && example) {
+      output.hidden = false;
+      output.textContent = 'Running example…';
+      button.disabled = true;
+      try { output.innerHTML = resultTable(await execute('run', { sql: example })); }
+      catch (error) { output.textContent = error.message; }
+      finally { button.disabled = false; }
+    }
   }
   if (action === 'run') void practice(true);
   if (action === 'hint') {

@@ -2,11 +2,53 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import initSqlJs from 'sql.js';
 import { levels, mock, modules, questions, questionById } from '../src/curriculum/index.js';
+import { countGuided, guidedLessons, guidedUnits, nextGuided } from '../src/curriculum/guided.js';
+import { explainSQLError, sqlForAnswer } from '../src/coaching.js';
 import { compareResults, createEngine } from '../src/engine.js';
 import { schema } from '../src/fixtures.js';
 import { attempt, freshState, load, mixOptions, nextQuestion, save, solvedCount } from '../src/state.js';
 
 const engine = createEngine(await initSqlJs());
+
+test('guided units run from the first SELECT to cumulative checkpoints with valid examples', () => {
+  assert.equal(guidedLessons.length, 25);
+  assert.equal(new Set(guidedLessons.map(item => item.id)).size, guidedLessons.length);
+  assert.equal(guidedLessons[0].id, 'first-queries/single-column');
+  assert.equal(guidedUnits[0].lessons.at(-1).id, 'first-queries/price-sort');
+  for (const unit of guidedUnits) assert.equal(unit.lessons.at(-1).checkpoint, true);
+  for (const item of guidedLessons) {
+    assert.ok(item.question && item.teaching && item.reading && item.retry, item.id);
+    assert.ok(engine.run(item.example).rows.length, item.id);
+    assert.notEqual(item.example, item.question.solution, item.id);
+  }
+});
+
+test('guided progress shares the same existing question records', () => {
+  const state = freshState();
+  const first = nextGuided(state);
+  attempt(state, first.id, false);
+  assert.equal(nextGuided(state), first);
+  attempt(state, first.id, true);
+  assert.equal(countGuided(state), 1);
+  assert.equal(solvedCount(state), 1);
+  assert.equal(nextGuided(state), guidedLessons[1]);
+});
+
+test('coaching explains a whole query in a blank and beginner budget-query mistakes', () => {
+  function diagnose(id, draft) {
+    const question = questionById.get(id);
+    try { engine.run(sqlForAnswer(question, draft)); }
+    catch (error) { return explainSQLError(question, draft, error.message); }
+    assert.fail('The example was expected to fail');
+  }
+
+  assert.match(diagnose('first-queries/select', ['SELECT product_id, list_cents FROM products;']), /whole query into a blank/);
+  const budget = 'first-queries/price-sort';
+  assert.match(diagnose(budget, 'SELECT name, list_cents FROM products;\\\nwhere price<=1200;'), /Remove the backslashes/);
+  assert.match(diagnose(budget, 'SELECT name, list_cents FROM products; WHERE list_cents<=1200;'), /semicolon ends the query/);
+  assert.match(diagnose(budget, 'SELECT name, list_cents FROM products\nSORT price and name;'), /Use ORDER BY/);
+  assert.match(diagnose(budget, 'SELECT name, list_cents FROM products WHERE price<=1200;'), /list_cents, not price/);
+});
 
 test('four ordered levels have 190 unique practice questions and eight dedicated mock questions', () => {
   assert.deepEqual(levels.map(level => level.id), ['foundations','intermediate','analyst','production']);
