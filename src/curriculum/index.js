@@ -4,6 +4,7 @@ import { production } from './production.js';
 import { mock } from './mock.js';
 import { firstQueries, groupedReports, typesAndExpressions } from './basics.js';
 import { changes, metrics, reshape } from './extensions.js';
+import { unitInterviewQuestions } from './unit-interviews.js';
 
 export const levels = [
   { id: 'foundations', title: 'Foundations', summary: 'Start with rows and columns, then filter, transform and group data.', modules: [
@@ -20,7 +21,7 @@ export const levels = [
 
 export const modules = levels.flatMap(level => level.modules);
 export const questions = modules.flatMap(module => module.questions);
-export const questionById = new Map([...questions, ...mock.questions].map(question => [question.id, question]));
+export const questionById = new Map([...questions, ...mock.questions, ...unitInterviewQuestions].map(question => [question.id, question]));
 export const moduleById = new Map(modules.map(module => [module.id, module]));
 export const typeLabels = { choice: 'Multiple choice', blank: 'Fill the blanks', query: 'Write SQL' };
 export { mock };

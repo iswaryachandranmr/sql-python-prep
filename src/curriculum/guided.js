@@ -1,16 +1,21 @@
 import { questionById } from './index.js';
+import { unitInterviews } from './unit-interviews.js';
 
 const lesson = (id, title, teaching, example, reading, retry, checkpoint = false) => ({ id, title, teaching, example, reading, retry, checkpoint });
 
 export const guidedUnits = [
-  { title: 'Read one table', summary: 'Pick columns, filter rows and sort the result.', lessons: [
+  { id: 'read', title: 'Read a table', summary: 'Rows, columns, SELECT and FROM.', notes: [
+    'Think of a table as a spreadsheet. A row is one record, such as one product. A column is one detail, such as the product name.',
+    'SELECT says which columns to show. FROM says which table to read. Use a comma between column names. Use SELECT * if you need every column.',
+    'Start a new line whenever it helps you read. Do not type backslashes at line breaks. If you use a semicolon, put it at the end of the whole query.',
+  ], example: 'SELECT name, list_cents\nFROM products;', exampleMeaning: 'This shows each product’s name first and its price in cents second.', lessons: [
     lesson('first-queries/single-column', 'Pick a column with SELECT',
       'A table is like a spreadsheet. Each row in products is one product. A column describes one thing about it, such as its name or price.',
       'SELECT list_cents\nFROM products;',
       'SELECT says what to show. FROM says which table to read. This query shows a price for each product. For your turn, change only the column name.',
       'Keep the FROM line. Change only the column after SELECT.'),
     lesson('first-queries/grain', 'Read rows and columns',
-      'A row is one record. A column describes the same kind of thing on each row. What one row represents is called the grain.',
+      'A row is one record. A column shows one detail about each record. Ask yourself what one row stands for.',
       'SELECT name, list_cents\nFROM products;',
       'The two columns describe one product per row. Showing more or fewer columns does not change what each row represents.',
       'Ask what a single product name and its price describe together.'),
@@ -24,6 +29,12 @@ export const guidedUnits = [
       'SELECT customer_id, name\nFROM customers;',
       'This puts the customer ID first and the name second. The final semicolon ends the entire query.',
       'The columns and table are already in the template. Type only the keyword that comes before the column list.'),
+  ] },
+  { id: 'filter', title: 'Filter and sort rows', summary: 'WHERE, comparisons, ORDER BY and LIMIT.', notes: [
+    'Write clauses in this order: SELECT, FROM, WHERE, ORDER BY, LIMIT. Skip any optional clause you do not need. Do not put commas between clauses.',
+    'WHERE keeps rows that match. Use quotes around text, like \'Home\'. Use < for “less than” and <= for “at most.” Write numbers without quotes.',
+    'ORDER BY sorts the rows. ASC means lowest first or A to Z; DESC means highest first or Z to A. A second sort column breaks ties. LIMIT goes at the end.',
+  ], example: 'SELECT name, list_cents\nFROM products\nWHERE list_cents <= 1000\nORDER BY list_cents ASC, name ASC\nLIMIT 2;', exampleMeaning: 'This shows at most two products priced at 1000 cents or less, cheapest first.', lessons: [
     lesson('first-queries/literal', 'Tell text from column names',
       'A bare name usually refers to a column. Single quotes tell SQL that the contents are a text value you want to match.',
       "SELECT customer_id\nFROM customers\nWHERE region = 'West';",
@@ -49,13 +60,17 @@ export const guidedUnits = [
       "SELECT customer_id, name\nFROM customers\nWHERE region = 'West'\nORDER BY name ASC, customer_id ASC;",
       'This uses the same four lines on a different table. Decide the columns, cutoff and two sort keys for the budget list before writing.',
       '“At most” includes 1200. Use list_cents for the cutoff and first sort key; use name only as the tie-breaker.', true),
-  ] },
-  { title: 'Filter and transform data', summary: 'Combine conditions, handle missing values and compute new columns.', lessons: [
     lesson('select/limit', 'Return the first few rows with LIMIT',
       'LIMIT caps the number of output rows. Sort first when “first” has a business meaning, like earliest or cheapest.',
       'SELECT name, list_cents\nFROM products\nORDER BY list_cents ASC, product_id ASC\nLIMIT 2;',
       'This returns two cheapest products, using the ID to choose between tied prices.',
       'Sort signups by date and then ID. Put LIMIT after the sorting clause.'),
+  ] },
+  { id: 'conditions', title: 'Use more than one rule', summary: 'AND, OR, IN, missing values, date ranges and DISTINCT.', notes: [
+    'AND means all conditions must be true. OR means at least one must be true. Use IN (\'web\', \'store\') as a short way to match either text value. Separate those values with commas.',
+    'NULL means a value is missing. Use IS NULL to find it, or COALESCE to show a fallback label. Use DISTINCT if you want a list with no repeated values.',
+    'UTC means Coordinated Universal Time, a shared time reference. The lab’s order times are already in UTC. For a whole month, include its start and exclude the start of the next month.',
+  ], example: "SELECT order_id, channel\nFROM orders\nWHERE status = 'pending'\n  AND channel IN ('web', 'store');", exampleMeaning: 'An order must have pending status and belong to either listed channel.', lessons: [
     lesson('filters/null-test', 'Find missing values with IS NULL',
       'NULL means a value is absent or unknown. It is not zero and not an empty string. Use IS NULL to look for it, instead of an equals sign.',
       'SELECT ticket_id\nFROM tickets\nWHERE closed_at IS NULL;',
@@ -66,13 +81,18 @@ export const guidedUnits = [
       "SELECT order_id\nFROM orders\nWHERE status = 'pending' OR channel = 'store';",
       'A pending web order qualifies. So does a completed store order. An order satisfying both conditions still appears once.',
       'Open tickets have no closing timestamp. Use IS NULL to test for that, and OR to include high-priority tickets too.'),
+    lesson('select/in', 'Use AND and choose from a list',
+      'AND requires both conditions. IN checks if a value matches anything in a list. Separate the list values with commas, not OR.',
+      "SELECT name\nFROM products\nWHERE list_cents <= 1500\n  AND category IN ('Home', 'Stationery');",
+      'A product must meet the price limit and belong to one of the two categories.',
+      'Keep the status test and the channel test together with AND. Put web and store in one IN list.'),
     lesson('filters/coalesce', 'Display a fallback with COALESCE',
       'To keep a row but label a missing value, use COALESCE(original, fallback). It returns the first value that is not NULL.',
       "SELECT ticket_id, COALESCE(closed_at, 'Open')\nFROM tickets;",
       'Closed tickets show their timestamp. Open tickets show the fallback text.',
       'Put region first and the quoted label second inside COALESCE.'),
     lesson('filters/date-window', 'Include the start and exclude the next period',
-      'When a column includes a time of day, match a whole month with two boundaries: on or after its first day, and strictly before the next month starts.',
+      'These order times are already in UTC, a shared time reference. No conversion is needed. Start on the first day of the month and stop before the first day of the next month.',
       "SELECT order_id\nFROM orders\nWHERE ordered_at >= '2025-03-01'\n  AND ordered_at < '2025-04-01';",
       'The March window keeps every time on March 31 without accidentally keeping midnight on April 1.',
       'The lower bound includes January 1; the upper bound excludes February 1.'),
@@ -81,6 +101,17 @@ export const guidedUnits = [
       'SELECT DISTINCT status\nFROM orders;',
       'Many orders can have the same status. In this result each status appears only once.',
       'Use just the keyword for keeping unique results before category.'),
+  ] },
+  { id: 'calculate', title: 'Calculate a new column', summary: 'Multiply, divide, give results names, and label rows with CASE.', notes: [
+    'You can put math after SELECT. Use * to multiply and / to divide. A comma separates the calculation from the previous output column.',
+    'One order line is one entry on a receipt. In this lab, gross value means the line price before refunds: multiply quantity by unit_cents from order_items.',
+    'Use AS to name the result. Divide cents by 100.0 to keep fractional dollars. CASE picks a label; ROUND(value, 2) rounds a value to two decimal places.',
+  ], example: 'SELECT item_id, quantity * unit_cents AS line_cents\nFROM order_items;', exampleMeaning: 'For two items costing 350 cents each, the calculation returns 700 cents for that line alone.', lessons: [
+    lesson('select/arithmetic', 'Work out the cost of one receipt line',
+      'An order line is one entry on a receipt. If the entry is for three notebooks, multiply three by the price of one notebook. “Gross value” here means the cost before refunds.',
+      'SELECT item_id, unit_cents / 100.0 AS price_for_one\nFROM order_items;',
+      'This shows the price of one unit in dollars. For the exercise, instead multiply quantity by the price per unit and leave the result in cents.',
+      'The comma goes after item_id. Use a plain * between quantity and unit_cents.'),
     lesson('filters/case', 'Create labels with CASE',
       'CASE is an expression. Use WHEN for a test, THEN for its result, ELSE for the fallback, and END to finish the expression.',
       "SELECT product_id,\n  CASE WHEN list_cents < 1000 THEN 'Budget' ELSE 'Other' END AS price_band\nFROM products;",
@@ -92,7 +123,11 @@ export const guidedUnits = [
       'This converts the original cents to dollars. For a discount, multiply first by the fraction of the price that remains.',
       'A 15% discount leaves 85%. Multiply by 0.85, divide by 100, and round at the end.', true),
   ] },
-  { title: 'Answer questions across rows', summary: 'Count, group, filter summaries, and combine two tables.', lessons: [
+  { id: 'summarize', title: 'Count and group rows', summary: 'COUNT, SUM, GROUP BY and HAVING.', notes: [
+    'COUNT(*) counts rows. COUNT(column) counts only rows where that column has a value. SUM adds the numbers in a column.',
+    'GROUP BY makes one result row per group. For example, GROUP BY status gives one row for each status.',
+    'WHERE filters rows before you group them. HAVING filters groups after you calculate their counts or totals.',
+  ], example: "SELECT status, COUNT(*) AS order_count\nFROM orders\nWHERE channel = 'web'\nGROUP BY status\nHAVING COUNT(*) >= 2;", exampleMeaning: 'This counts web orders for each status and shows only statuses with at least two.', lessons: [
     lesson('aggregates/count', 'Count rows with COUNT',
       'COUNT(*) counts rows. COUNT(column) counts only rows where that column is not NULL. Use the version that matches what you mean to count.',
       'SELECT COUNT(*) AS all_tickets, COUNT(closed_at) AS closed_tickets\nFROM tickets;',
@@ -113,6 +148,12 @@ export const guidedUnits = [
       "SELECT channel, COUNT(*)\nFROM orders\nWHERE status = 'pending'\nGROUP BY channel\nHAVING COUNT(*) >= 2;",
       'This counts only pending orders and shows only channels with enough of them. For the exercise, change the status and the grouping key.',
       'WHERE checks completed status. Group by customer_id, then use HAVING to keep counts of two or more.', true),
+  ] },
+  { id: 'join', title: 'Join two tables', summary: 'Matching IDs, JOIN, LEFT JOIN and counts that include zero.', notes: [
+    'A primary key identifies a row in its own table. A foreign key points to a row in another table. An order’s customer_id points to the customer who placed it.',
+    'JOIN keeps matching pairs. ON tells SQL which IDs to match. LEFT JOIN also keeps rows from the first table when the second table has no match.',
+    'To keep customers with zero completed orders, put the status rule next to the ID match in ON. Count the matched order ID, not every output row.',
+  ], example: 'SELECT customers.name, orders.order_id\nFROM customers\nLEFT JOIN orders ON customers.customer_id = orders.customer_id;', exampleMeaning: 'This matches orders to customers by ID and keeps customers even when their order ID is missing.', lessons: [
     lesson('first-queries/foreign-key', 'Connect related records by ID',
       'A primary key identifies a row in its own table. A foreign key is a value that points to a row in another table.',
       'SELECT order_id, customer_id\nFROM orders;',
@@ -134,9 +175,25 @@ export const guidedUnits = [
       'This keeps customers with no high-priority tickets and counts zero, because their matched ticket ID is NULL.',
       'Use orders on the right. Put the completed-status condition in ON so customers with no completed orders remain.', true),
   ] },
-].map(unit => ({ ...unit, lessons: unit.lessons.map(raw => ({ ...raw, question: questionById.get(raw.id) })) }));
+].map(unit => ({ ...unit, lessons: unit.lessons.map(raw => ({ ...raw, question: questionById.get(raw.id) })), interview: unitInterviews[unit.id] }));
 
 export const guidedLessons = guidedUnits.flatMap(unit => unit.lessons);
 export const guidedById = new Map(guidedLessons.map(item => [item.id, item]));
+export const guidedUnitById = new Map(guidedUnits.map(unit => [unit.id, unit]));
+export const unitForLesson = id => guidedUnits.find(unit => unit.lessons.some(item => item.id === id));
 export const countGuided = state => guidedLessons.filter(item => state.records[item.id]?.solved).length;
-export const nextGuided = state => guidedLessons.find(item => !state.records[item.id]?.solved);
+export const nextUnitLesson = (state, unit) => unit.lessons.find(item => !state.records[item.id]?.solved);
+export const nextUnitInterview = (state, unit) => unit.interview.find(item => !state.records[item.id]?.solved);
+export const unitComplete = (state, unit) => !nextUnitLesson(state, unit) && !nextUnitInterview(state, unit);
+export const unitLink = unit => `#learn/module/${unit.id}`;
+export const lessonLink = item => `#learn/${item.id}`;
+export const interviewLink = (unit, item) => `#learn/interview/${unit.id}/${item.slug}`;
+
+export function guidedStart(state) {
+  const unit = guidedUnits.find(item => !unitComplete(state, item));
+  if (!unit) return '#learn/outline';
+  const lesson = nextUnitLesson(state, unit);
+  if (!lesson) return interviewLink(unit, nextUnitInterview(state, unit));
+  const last = unit.lessons.find(item => item.id === state.guidedCurrent && !state.records[item.id]?.solved);
+  return last ? lessonLink(last) : unitLink(unit);
+}

@@ -1,6 +1,6 @@
 import { levels, mock, modules, typeLabels } from './curriculum/index.js';
 import { descriptions, schema } from './fixtures.js';
-import { countGuided, guidedLessons } from './curriculum/guided.js';
+import { countGuided, guidedUnits, unitComplete } from './curriculum/guided.js';
 import { mixOptions, solvedCount } from './state.js';
 
 export const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
@@ -28,7 +28,8 @@ export function heading(title, subtitle = '', label = '') {
 
 export function homeView(state, total) {
   const lessonsDone = countGuided(state);
-  return `<section class="hero" data-enter><div class="hero-copy"><p class="tag">SQLite · ${total} practice questions</p><h1>SQL interview prep for analysts</h1><p>New to SQL? Learn one idea, try one question, and use the feedback to take your next step. The study path goes all the way to interview cases.</p><div class="actions"><a class="button primary" href="${lessonsDone === guidedLessons.length ? '#learn/outline' : '#learn'}">${lessonsDone === guidedLessons.length ? 'Review guided lessons' : state.guidedCurrent || lessonsDone ? 'Continue guided lessons' : 'Start guided lessons'} <span aria-hidden="true">→</span></a><a class="button quiet" href="#path">View study path</a></div></div>
+  const complete = guidedUnits.every(unit => unitComplete(state, unit));
+  return `<section class="hero" data-enter><div class="hero-copy"><p class="tag">SQLite · ${total} practice questions</p><h1>SQL interview prep for analysts</h1><p>New to SQL? Read simple notes, try one small question at a time, and finish each module with a short interview.</p><div class="actions"><a class="button primary" href="${complete ? '#learn/outline' : '#learn'}">${complete ? 'Review guided modules' : state.guidedCurrent || lessonsDone ? 'Continue guided lessons' : 'Start guided lessons'} <span aria-hidden="true">→</span></a><a class="button quiet" href="#path">View study path</a></div></div>
   <div class="visual"><div class="console" data-visual><div class="console-top"><span>orders_by_channel.sql</span><span class="console-lights" aria-hidden="true"><i></i><i></i><i></i></span></div><pre class="console-code"><b>SELECT</b> channel, <b>COUNT</b>(*) <b>AS</b> orders
 <b>FROM</b> orders
 <b>WHERE</b> status = 'completed'
@@ -42,7 +43,7 @@ export function homeView(state, total) {
 }
 
 export function pathView(state) {
-  return `${heading('Study path', 'Work through topics in order or pick a skill to practice.')}<section class="panel path-guide"><h2>New to SQL?</h2><p class="lead">Follow ${guidedLessons.length} short lessons that teach one idea at a time, then combine them in checkpoints.</p><div class="actions"><a class="button primary" href="#learn">Open guided lessons →</a></div></section>${levels.map(level => `<section class="level" id="level-${level.id}"><h2>${level.title}</h2><div class="tier-list">${level.modules.map(module => `<a class="list-link" href="#module/${module.id}"><div><strong>${modules.indexOf(module) + 1}. ${module.title}</strong><p>${module.summary}</p></div><span class="counts">${solvedCount(state, module.questions)} / ${module.questions.length} <span aria-hidden="true">↗</span></span></a>`).join('')}</div></section>`).join('')}`;
+  return `${heading('Study path', 'Work through topics in order or pick a skill to practice.')}<section class="panel path-guide"><h2>New to SQL?</h2><p class="lead">Start with ${guidedUnits.length} guided modules. Each one has notes, short drills, and new interview questions.</p><div class="actions"><a class="button primary" href="#learn">Open guided lessons →</a></div></section>${levels.map(level => `<section class="level" id="level-${level.id}"><h2>${level.title}</h2><div class="tier-list">${level.modules.map(module => `<a class="list-link" href="#module/${module.id}"><div><strong>${modules.indexOf(module) + 1}. ${module.title}</strong><p>${module.summary}</p></div><span class="counts">${solvedCount(state, module.questions)} / ${module.questions.length} <span aria-hidden="true">↗</span></span></a>`).join('')}</div></section>`).join('')}`;
 }
 
 export function links(items, state) {
@@ -69,7 +70,7 @@ export function answerView(question, draft, assessment = false) {
     let index = 0;
     return `<p class="fine" id="blank-help">${question.fills.length === 1 ? 'Type only what replaces [1]. The rest of the query is already written.' : 'Type only the missing text for each numbered blank. Keep the rest of the query as written.'}</p><pre class="template">${escape(question.template).replaceAll('___', () => `<mark>[${++index}]</mark>`)}</pre><div class="blank-list">${question.fills.map((_,i) => `<label class="blank-row"><span>Blank ${i + 1}</span><input type="text" name="blank-${i}" aria-describedby="blank-help" value="${escape(draft?.[i])}" maxlength="4000" ${common}></label>`).join('')}</div>`;
   }
-  return `<label class="editor-label" for="sql">Your SQL <span class="fine">· SQLite</span></label><textarea class="editor" id="sql" name="sql" rows="7" maxlength="16000" ${common} placeholder="SELECT …">${escape(draft)}</textarea><p class="fine">${assessment ? 'SQL is scored after submission.' : 'Run to inspect sample output; check to grade on two datasets.'}</p>`;
+  return `<label class="editor-label" for="sql">Your SQL <span class="fine">· SQLite</span></label><textarea class="editor" id="sql" name="sql" rows="7" maxlength="16000" ${common} placeholder="SELECT …">${escape(draft)}</textarea><p class="fine">${assessment ? 'SQL is scored after submission.' : 'Run SQL to see the result. Check answer when you’re ready for feedback.'}</p>`;
 }
 
 export function resultTable(result) {
@@ -80,11 +81,14 @@ export function resultTable(result) {
 
 export const solutionView = question => question.type === 'choice' ? `<p><strong>${escape(question.right)}</strong></p><p>${escape(question.explanation)}</p>` : `<pre class="solution">${escape(question.solution)}</pre><p>${escape(question.explanation)}</p>`;
 
-export function practicePanel(question, state, guided = false) {
+export function practicePanel(question, state, mode = 'practice') {
   const saved = state.saved.includes(question.id);
-  return `<section class="panel practice-panel">${guided ? '<h2>Your turn</h2>' : ''}<div class="meta"><span>${typeLabels[question.type]}</span>${state.records[question.id]?.solved ? '<span>Solved</span>' : ''}</div><p class="prompt" id="prompt">${escape(question.prompt)}</p>
-    <form id="answer" aria-describedby="prompt">${answerView(question,state.drafts[question.id])}<div class="answer-tools"><div class="action-set"><button class="button primary" type="submit">Check answer</button>${question.type !== 'choice' ? '<button class="button" type="button" data-action="run">Run SQL</button>' : ''}${question.hint ? '<button class="button small quiet" data-action="hint" type="button" aria-expanded="false">Show hint</button>' : ''}</div><button class="button small quiet" data-action="bookmark" type="button" aria-pressed="${saved}">${saved ? 'Saved' : 'Save question'}</button></div></form><div id="feedback" role="status" tabindex="-1" hidden></div>
-    ${question.hint ? `<section class="feedback" id="hint" hidden><h3>Hint</h3><p>${escape(question.hint)}</p></section>` : ''}<details class="review" style="margin-top:12px"><summary>Worked answer</summary>${solutionView(question)}</details></section>`;
+  const interview = mode === 'interview';
+  const solved = state.records[question.id]?.solved;
+  const hint = !interview && question.hint;
+  return `<section class="panel practice-panel">${mode !== 'practice' ? '<h2>Your turn</h2>' : ''}<div class="meta"><span>${typeLabels[question.type]}</span>${solved ? '<span>Solved</span>' : ''}</div><p class="prompt" id="prompt">${escape(question.prompt)}</p>
+    <form id="answer" data-mode="${mode}" aria-describedby="prompt">${answerView(question,state.drafts[question.id],interview)}<div class="answer-tools"><div class="action-set"><button class="button primary" type="submit">Check answer</button>${!interview && question.type !== 'choice' ? '<button class="button" type="button" data-action="run">Run SQL</button>' : ''}${hint ? '<button class="button small quiet" data-action="hint" type="button" aria-expanded="false">Show hint</button>' : ''}</div>${interview ? '' : `<button class="button small quiet" data-action="bookmark" type="button" aria-pressed="${saved}">${saved ? 'Saved' : 'Save question'}</button>`}</div></form><div id="feedback" role="status" tabindex="-1" hidden></div>
+    ${hint ? `<section class="feedback" id="hint" hidden><h3>Hint</h3><p>${escape(hint)}</p></section>` : ''}<details class="review" style="margin-top:12px" ${interview && !solved ? 'hidden' : ''}><summary>Worked answer</summary>${solutionView(question)}</details></section>`;
 }
 
 export function practiceView(question, module, state, previous, next) {

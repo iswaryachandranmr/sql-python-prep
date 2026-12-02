@@ -36,11 +36,20 @@ try {
     await expectText(page.locator('.details').first(), 'A table has named columns');
     await page.getByRole('link', { name: 'Overview', exact: true }).click();
     await link('Start guided lessons').click();
+    await heading('Read a table').waitFor();
+    await expectText(page.locator('.module-notes'), 'Think of a table as a spreadsheet');
+    await expectText(page.locator('.lesson-stack'), 'Finish the drills to unlock 3 new interview questions');
+    await page.goto(`${origin}#learn/interview/read/rows`);
+    await page.waitForURL('**/#learn/module/read');
+    await heading('Read a table').waitFor();
+    await checkWidth();
+    if (screenshots) await page.screenshot({ path: `${screenshots}/module-${viewport.width}.png`, fullPage: true });
+    await link('Start first drill').click();
     await heading('Pick a column with SELECT').waitFor();
-    await expectText(page.locator('.lesson-nav'), 'Lesson 1 of 25');
+    await expectText(page.locator('.lesson-nav'), 'Drill 1 of 4');
     await checkWidth();
     if (screenshots) await page.screenshot({ path: `${screenshots}/lesson-${viewport.width}.png`, fullPage: true });
-    assert.equal(await link('Next lesson').count(), 0);
+    assert.equal(await link('Next drill').count(), 0);
     await button('Run example').click();
     await expectText(page.locator('#example-result'), 'list_cents');
     await expectText(page.locator('.progress-chip'), '0 / 190 solved');
@@ -48,12 +57,12 @@ try {
     await sql.fill('SELECT list_cents FROM products;');
     await button('Check answer').click();
     await expectText(page.locator('#feedback'), 'Change only the column after SELECT');
-    assert.equal(await link('Next lesson').count(), 0);
+    assert.equal(await link('Next drill').count(), 0);
     await sql.fill('SELECT name FROM products;');
     await button('Check answer').click();
     await expectText(page.locator('#feedback'), 'both datasets');
     await expectText(page.locator('#feedback'), 'one row per product');
-    await link('Next lesson').click();
+    await link('Next drill').click();
     await heading('Read rows and columns').waitFor();
     await page.getByRole('link', { name: 'Overview', exact: true }).click();
     await link('Continue guided lessons').click();
@@ -93,8 +102,9 @@ try {
     await expectText(page.locator('.progress-chip'), '3 / 190 solved');
 
     await page.goto(`${origin}#learn/outline`);
-    await heading('Guided SQL lessons').waitFor();
-    await expectText(page.locator('.path-guide'), '3 of 25 complete');
+    await heading('Guided SQL modules').waitFor();
+    await expectText(link('Read a table'), '3/4 drills');
+    await link('Read a table').click();
     await link('Choose two columns').click();
     await heading('Choose two columns').waitFor();
     const blank = page.getByRole('textbox', { name: 'Blank 1' });
@@ -104,7 +114,31 @@ try {
     await blank.fill('SELECT');
     await button('Check answer').click();
     await expectText(page.locator('#feedback'), 'both datasets');
-    await page.getByRole('link', { name: 'All lessons', exact: true }).click();
+    await link('Start module interview').click();
+    await heading('Read a product list').waitFor();
+    await expectText(page.locator('.lesson-nav'), 'Question 1 of 3');
+    assert.equal(await page.getByText('Worked answer', { exact: true }).isVisible(), false);
+    await page.getByRole('radio', { name: 'One product', exact: true }).check();
+    await button('Check answer').click();
+    await expectText(page.locator('#feedback'), 'Correct');
+    await link('Next interview question').click();
+    await heading('Build a customer directory').waitFor();
+    await sql.fill('SELECT name, customer_id FROM customers;');
+    await button('Check answer').click();
+    await expectText(page.locator('#feedback'), 'both datasets');
+    await page.reload();
+    await heading('Build a customer directory').waitFor();
+    assert.equal(await sql.inputValue(), 'SELECT name, customer_id FROM customers;');
+    await link('Next interview question').click();
+    await heading('Inspect a new table').waitFor();
+    await sql.fill('SELECT * FROM tickets;');
+    await button('Check answer').click();
+    await expectText(page.locator('#feedback'), 'both datasets');
+    await link('View module results').click();
+    await expectText(page.locator('.lesson-stack'), '3 of 3 interview questions passed');
+    await expectText(page.locator('.progress-chip'), '4 / 190 solved');
+    await link('Start next module').click();
+    await heading('Filter and sort rows').waitFor();
     await link('Checkpoint: Build a budget list').click();
     await heading('Checkpoint: Build a budget list').waitFor();
     await sql.fill('SELECT name, list_cents FROM products;\nWHERE list_cents <= 1200;');
@@ -113,7 +147,7 @@ try {
     await sql.fill('SELECT name, list_cents\nFROM products\nWHERE list_cents <= 1200\nORDER BY list_cents ASC, name ASC;');
     await button('Check answer').click();
     await expectText(page.locator('#feedback'), 'both datasets');
-    await link('Next lesson').waitFor();
+    await link('Next drill').waitFor();
     await expectText(page.locator('.progress-chip'), '5 / 190 solved');
     await checkWidth();
 
@@ -133,7 +167,7 @@ try {
     await expectText(page.locator('section.panel').last(), '2 / 8');
 
     assert.deepEqual(errors, []);
-    console.log(`Verified guided lessons, feedback, checkpoint, practice, progress and mock at ${viewport.width}px`);
+    console.log(`Verified module notes, drills, interview unlock, progression, practice and mock at ${viewport.width}px`);
     await context.close();
   }
 } finally {

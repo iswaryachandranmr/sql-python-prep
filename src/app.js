@@ -1,10 +1,10 @@
 import { mock, moduleById, questions, questionById } from './curriculum/index.js';
-import { guidedById, nextGuided } from './curriculum/guided.js';
+import { guidedById, guidedStart, guidedUnitById, interviewLink, nextUnitInterview, nextUnitLesson, unitLink } from './curriculum/guided.js';
 import { explainSQLError, sqlForAnswer } from './coaching.js';
 import { execute } from './client.js';
 import { attempt, freshState, load, save, solvedCount } from './state.js';
 import { escape, heading, homeView, layout, mockView, moduleView, pathView, practiceView, referenceView, resultTable, reviewView } from './view.js';
-import { guidedOutline, guidedView } from './guided-view.js';
+import { guidedInterviewView, guidedOutline, guidedUnitView, guidedView } from './guided-view.js';
 
 const app = document.querySelector('#app');
 const storage = (() => { try { return window.localStorage; } catch { return null; } })();
@@ -31,12 +31,24 @@ function render(navigation = false) {
   if (route === 'module' && moduleById.has(key)) content = moduleView(moduleById.get(key), state);
   if (route === 'learn') {
     if (!key) {
-      const last = guidedById.get(state.guidedCurrent);
-      const item = last && !state.records[last.id]?.solved ? last : nextGuided(state);
-      location.replace(item ? `#learn/${item.id}` : '#learn/outline');
+      location.replace(guidedStart(state));
       return;
     }
+    const [section, unitId, slug] = pieces;
+    const unit = guidedUnitById.get(unitId);
     if (key === 'outline') content = guidedOutline(state);
+    else if (section === 'module' && unit && !slug) content = guidedUnitView(unit, state);
+    else if (section === 'interview' && unit) {
+      const waiting = nextUnitInterview(state, unit);
+      const item = unit.interview.find(candidate => candidate.slug === slug);
+      if (nextUnitLesson(state, unit)) { location.replace(unitLink(unit)); return; }
+      if (!item || (item !== waiting && !state.records[item.id]?.solved)) {
+        location.replace(waiting ? interviewLink(unit, waiting) : unitLink(unit));
+        return;
+      }
+      question = item;
+      content = guidedInterviewView(unit, item, state);
+    }
     else if (guidedById.has(key)) {
       const item = guidedById.get(key);
       question = item.question;
@@ -96,7 +108,8 @@ async function practice(run = false) {
   if (!form || form.dataset.pending) return;
   const active = question;
   const lesson = route === 'learn' ? guidedById.get(active.id) : null;
-  const nextLessonLink = lesson ? find('#guided-next') : null;
+  const interview = form.dataset.mode === 'interview';
+  const nextLessonLink = route === 'learn' ? find('#guided-next') : null;
   const draft = readAnswer(form, active);
   if (!complete(draft)) {
     const message = active.type === 'choice' ? 'Choose one answer.' : active.type === 'blank' ? 'Fill each numbered blank before checking.' : 'Type a SQL query in the Your SQL box.';
@@ -126,9 +139,11 @@ async function practice(run = false) {
         const meta = form.closest('.practice-panel')?.querySelector('.meta');
         if (result.correct && meta?.children.length === 1) meta.insertAdjacentHTML('beforeend', '<span>Solved</span>');
         if (result.correct && nextLessonLink) nextLessonLink.hidden = false;
+        if (result.correct && interview) form.closest('.practice-panel').querySelector('.review').hidden = false;
       }
-      const coaching = lesson ? (result.correct ? (active.type === 'choice' ? '' : active.explanation) : lesson.retry) : '';
-      feedback(output, result.correct ? 'Correct' : 'Try again', result.message, result.correct ? 'success' : 'error', result.actual, coaching);
+      const coaching = result.correct && (lesson || interview) && active.type !== 'choice' ? active.explanation : !result.correct ? lesson?.retry : '';
+      const message = interview && active.type === 'choice' && !result.correct ? 'That choice is not quite right. Try again, or go back to the module notes.' : result.message;
+      feedback(output, result.correct ? 'Correct' : 'Try again', message, result.correct ? 'success' : 'error', result.actual, coaching);
     }
   } catch (error) {
     if (!run && state === submittingState && !/timed out|could not load/i.test(error.message)) { attempt(state, active.id, false); persist(); }

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import initSqlJs from 'sql.js';
 import { levels, mock, modules, questions, questionById } from '../src/curriculum/index.js';
-import { countGuided, guidedLessons, guidedUnits, nextGuided } from '../src/curriculum/guided.js';
+import { countGuided, guidedLessons, guidedStart, guidedUnits, nextUnitLesson, unitComplete } from '../src/curriculum/guided.js';
+import { unitInterviewQuestions } from '../src/curriculum/unit-interviews.js';
 import { explainSQLError, sqlForAnswer } from '../src/coaching.js';
 import { compareResults, createEngine } from '../src/engine.js';
 import { schema } from '../src/fixtures.js';
@@ -11,11 +12,17 @@ import { attempt, freshState, load, mixOptions, nextQuestion, save, solvedCount 
 const engine = createEngine(await initSqlJs());
 
 test('guided units run from the first SELECT to cumulative checkpoints with valid examples', () => {
-  assert.equal(guidedLessons.length, 25);
+  assert.deepEqual(guidedUnits.map(unit => unit.id), ['read','filter','conditions','calculate','summarize','join']);
+  assert.equal(guidedLessons.length, 27);
   assert.equal(new Set(guidedLessons.map(item => item.id)).size, guidedLessons.length);
   assert.equal(guidedLessons[0].id, 'first-queries/single-column');
-  assert.equal(guidedUnits[0].lessons.at(-1).id, 'first-queries/price-sort');
-  for (const unit of guidedUnits) assert.equal(unit.lessons.at(-1).checkpoint, true);
+  assert.equal(guidedUnits[0].lessons.length, 4);
+  assert.equal(guidedUnits[1].lessons.find(item => item.checkpoint).id, 'first-queries/price-sort');
+  for (const unit of guidedUnits) {
+    assert.ok(unit.notes.length && unit.exampleMeaning);
+    assert.ok(engine.run(unit.example).rows.length, unit.id);
+    assert.equal(unit.interview.length, 3);
+  }
   for (const item of guidedLessons) {
     assert.ok(item.question && item.teaching && item.reading && item.retry, item.id);
     assert.ok(engine.run(item.example).rows.length, item.id);
@@ -25,13 +32,33 @@ test('guided units run from the first SELECT to cumulative checkpoints with vali
 
 test('guided progress shares the same existing question records', () => {
   const state = freshState();
-  const first = nextGuided(state);
+  const firstUnit = guidedUnits[0];
+  const first = nextUnitLesson(state, firstUnit);
+  assert.equal(guidedStart(state), '#learn/module/read');
   attempt(state, first.id, false);
-  assert.equal(nextGuided(state), first);
+  state.guidedCurrent = first.id;
+  assert.equal(guidedStart(state), '#learn/first-queries/single-column');
+  assert.equal(nextUnitLesson(state, firstUnit), first);
   attempt(state, first.id, true);
   assert.equal(countGuided(state), 1);
   assert.equal(solvedCount(state), 1);
-  assert.equal(nextGuided(state), guidedLessons[1]);
+  assert.equal(nextUnitLesson(state, firstUnit), guidedLessons[1]);
+  for (const item of firstUnit.lessons) attempt(state, item.id, true);
+  assert.equal(guidedStart(state), '#learn/interview/read/rows');
+  assert.equal(unitComplete(state, firstUnit), false);
+  for (const item of firstUnit.interview) attempt(state, item.id, true);
+  assert.equal(unitComplete(state, firstUnit), true);
+  assert.equal(solvedCount(state), 4);
+  assert.equal(guidedStart(state), '#learn/module/filter');
+});
+
+test('module interview questions are separate from drills and their SQL passes both fixtures', () => {
+  assert.equal(unitInterviewQuestions.length, 18);
+  for (const item of unitInterviewQuestions) {
+    assert.equal(questionById.get(item.id), item);
+    assert.equal(guidedLessons.some(lesson => lesson.id === item.id), false);
+    if (item.type === 'query') assert.equal(engine.grade(item.solution, item).correct, true, item.id);
+  }
 });
 
 test('coaching explains a whole query in a blank and beginner budget-query mistakes', () => {
@@ -56,7 +83,7 @@ test('four ordered levels have 190 unique practice questions and eight dedicated
   assert.deepEqual(levels.map(level => level.modules.flatMap(module => module.questions).length), [60,40,40,50]);
   assert.equal(questions.length, 190);
   assert.equal(mock.questions.length, 8);
-  assert.equal(questionById.size, questions.length + mock.questions.length);
+  assert.equal(questionById.size, questions.length + mock.questions.length + unitInterviewQuestions.length);
   assert.deepEqual(questions.slice(0,3).map(question => question.id), ['first-queries/grain','first-queries/from','first-queries/single-column']);
   assert.equal(modules.at(-1).id, 'casework');
   for (const module of [...modules, mock]) assert.deepEqual(new Set(module.questions.map(question => question.type)), new Set(['choice','blank','query']));
